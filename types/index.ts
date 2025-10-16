@@ -2,7 +2,6 @@
  * Type Definitions for Hospital Appointment Scheduler
  *
  * These types define the core domain models for the scheduling system.
- * All these types are provided - you don't need to modify them.
  */
 
 /**
@@ -44,7 +43,7 @@ export type WeeklySchedule = Partial<Record<DayOfWeek, WorkingHours>>;
 export interface Doctor {
   id: string;
   name: string;
-  specialty: Specialty;
+  specialty: string;
   email: string;
   phone: string;
   workingHours: WeeklySchedule;
@@ -62,6 +61,11 @@ export interface Patient {
 }
 
 /**
+ * Appointment status
+ */
+export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled' | 'no-show';
+
+/**
  * Appointment entity
  */
 export interface Appointment {
@@ -74,11 +78,6 @@ export interface Appointment {
   notes?: string;
   status: AppointmentStatus;
 }
-
-/**
- * Appointment status
- */
-export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled' | 'no-show';
 
 /**
  * View mode for the calendar
@@ -105,18 +104,6 @@ export interface PopulatedAppointment extends Appointment {
 }
 
 /**
- * Filter options for appointments
- */
-export interface AppointmentFilters {
-  doctorId?: string;
-  date?: Date;
-  startDate?: Date;  // For week view
-  endDate?: Date;    // For week view
-  type?: AppointmentType;
-  status?: AppointmentStatus;
-}
-
-/**
  * Calendar configuration
  */
 export interface CalendarConfig {
@@ -140,36 +127,37 @@ export const DEFAULT_CALENDAR_CONFIG: CalendarConfig = {
 export interface AppointmentTypeInfo {
   type: AppointmentType;
   label: string;
-  color: string;          // Hex color code
+  color: string;          // Tailwind CSS classes
   defaultDuration: number; // Duration in minutes
 }
 
 /**
  * Appointment type display configuration
+ * Uses a different color scheme (with darker tailwind classes) for better card visibility.
  */
 export const APPOINTMENT_TYPE_CONFIG: Record<AppointmentType, AppointmentTypeInfo> = {
   'checkup': {
     type: 'checkup',
     label: 'General Checkup',
-    color: '#3b82f6', // Blue
+    color: 'bg-blue-600 border-blue-700', // Blue
     defaultDuration: 30,
   },
   'consultation': {
     type: 'consultation',
     label: 'Consultation',
-    color: '#10b981', // Green
+    color: 'bg-green-600 border-green-700', // Green
     defaultDuration: 60,
   },
   'follow-up': {
     type: 'follow-up',
     label: 'Follow-up',
-    color: '#f59e0b', // Orange
+    color: 'bg-orange-600 border-orange-700', // Orange
     defaultDuration: 30,
   },
   'procedure': {
     type: 'procedure',
     label: 'Procedure',
-    color: '#8b5cf6', // Purple
+    color: 'bg-purple-600 border-purple-700', // Purple
     defaultDuration: 90,
   },
 };

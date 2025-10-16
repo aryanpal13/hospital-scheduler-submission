@@ -1,17 +1,3 @@
-/**
- * useAppointments Hook
- *
- * This is a custom hook that encapsulates the business logic for fetching
- * and managing appointments. This is the "headless" pattern - separating
- * logic from presentation.
- *
- * TODO for candidates:
- * 1. Implement the hook to fetch appointments based on filters
- * 2. Add loading and error states
- * 3. Consider memoization for performance
- * 4. Think about how to make this reusable for both day and week views
- */
-
 import { useState, useEffect, useMemo } from 'react';
 import type { Appointment, Doctor } from '@/types';
 import { appointmentService } from '@/services/appointmentService';
@@ -22,7 +8,6 @@ import { appointmentService } from '@/services/appointmentService';
 interface UseAppointmentsParams {
   doctorId: string;
   date: Date;
-  // For week view, you might want to pass a date range instead
   startDate?: Date;
   endDate?: Date;
 }
@@ -35,51 +20,79 @@ interface UseAppointmentsReturn {
   doctor: Doctor | undefined;
   loading: boolean;
   error: Error | null;
-  // Add any other useful data or functions
+  doctors: Doctor[];
 }
 
 /**
  * useAppointments Hook
- *
  * Fetches and manages appointment data for a given doctor and date/date range.
- *
- * TODO: Implement this hook
- *
- * Tips:
- * - Use useState for loading and error states
- * - Use useEffect to fetch data when params change
- * - Use useMemo to memoize expensive computations
- * - Consider how to handle both single date (day view) and date range (week view)
  */
 export function useAppointments(params: UseAppointmentsParams): UseAppointmentsReturn {
   const { doctorId, date, startDate, endDate } = params;
 
-  // TODO: Add state for appointments, loading, error
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
 
-  // TODO: Fetch doctor data
-  const doctor = useMemo(() => {
-    // Implement: Get doctor by ID
-    // return appointmentService.getDoctorById(doctorId);
-    return undefined;
-  }, [doctorId]);
+  // Memoize doctor retrieval
+  const doctor = useMemo(() => appointmentService.getDoctorById(doctorId), [doctorId]);
 
-  // TODO: Fetch appointments when dependencies change
+  // Memoize all doctors for the selector
+  const allDoctors = useMemo(() => appointmentService.getAllDoctors(), []);
+
+  // Fetch appointments when dependencies change
   useEffect(() => {
-    // Implement: Fetch appointments
-    // Consider:
-    // - If startDate and endDate are provided, use date range
-    // - Otherwise, use single date
-    // - Set loading state
-    // - Handle errors
-    // - Set appointments
+    let active = true;
 
-    console.log('TODO: Fetch appointments for', { doctorId, date, startDate, endDate });
+    const fetchAppointments = () => {
+      setLoading(true);
+      setError(null);
 
-    // Placeholder - remove when implementing
-    setLoading(false);
+      if (!doctorId) {
+        if (active) {
+          setAppointments([]);
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        let fetchedAppointments: Appointment[];
+        if (startDate && endDate) {
+          // Fetch for week view (date range)
+          fetchedAppointments = appointmentService.getAppointmentsByDoctorAndDateRange(
+            doctorId,
+            startDate,
+            endDate
+          );
+        } else {
+          // Fetch for day view (single date)
+          fetchedAppointments = appointmentService.getAppointmentsByDoctorAndDate(
+            doctorId,
+            date
+          );
+        }
+
+        if (active) {
+          setAppointments(fetchedAppointments);
+        }
+      } catch (err) {
+        console.error("Appointment fetch error:", err);
+        if (active) {
+          setError(new Error('Failed to load appointments.'));
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchAppointments();
+
+    return () => {
+      active = false;
+    };
   }, [doctorId, date, startDate, endDate]);
 
   return {
@@ -87,14 +100,6 @@ export function useAppointments(params: UseAppointmentsParams): UseAppointmentsR
     doctor,
     loading,
     error,
+    doctors: allDoctors,
   };
 }
-
-/**
- * BONUS: Create additional hooks for specific use cases
- *
- * Examples:
- * - useDayViewAppointments(doctorId: string, date: Date)
- * - useWeekViewAppointments(doctorId: string, weekStartDate: Date)
- * - useDoctors() - hook to get all doctors
- */

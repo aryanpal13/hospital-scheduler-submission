@@ -1,373 +1,97 @@
-# Hospital Appointment Scheduler - Frontend Challenge
+*** Hospital Appointment Scheduler - Frontend Challenge ***
 
-## 🎯 Challenge Overview
+This project is a frontend application for a hospital appointment scheduling system, built as a solution to a frontend engineering challenge. The interface allows front desk staff to view daily and weekly schedules for multiple doctors, with a clean separation of concerns, a robust component architecture, and a focus on code quality.
 
-Build a hospital appointment scheduling interface that displays doctor appointments in day and week calendar views.
+###  🎥 Live Demo / Screencast
 
-**Time**: 3-4 hours
-**Focus**: Architecture, design patterns, calendar rendering
-**Framework**: Next.js 14 + TypeScript
 
----
 
-## 📋 Scenario
+### ✨ Features
+Day & Week Calendar Views: Seamlessly toggle between a detailed daily timeline and a 7-day weekly grid.
 
-You're building an internal hospital scheduling system. The hospital has:
-- **3 Doctors** with different specialties and working hours
-- **50 Patients** with various appointments
-- **Appointments** scheduled throughout the week
+Dynamic Doctor Filtering: Select a doctor from a dropdown to view their specific schedule.
 
-**User Roles**:
-- **Front Desk Staff**: Can view all doctors' schedules
-- **Doctors**: Can view only their own schedule
+Intelligent Overlap Handling: The Day View gracefully handles overlapping appointments by arranging them into dynamic columns.
 
----
+Current Time Indicator: A real-time red line on the Day View shows the current time for easy reference.
 
-## ✅ What We've Provided
+Responsive Design: The layout is optimized for both desktop and mobile viewing.
 
-We've set up the foundation so you can focus on architecture and implementation:
+Clear UI States: Includes loading spinners and empty state messages for a smooth user experience.
 
-- ✅ Next.js 14 project with TypeScript
-- ✅ Complete type definitions (`types/index.ts`)
-- ✅ Mock data for 3 doctors, 50 patients, and appointments (`data/mockData.ts`)
-- ✅ Basic project structure
-- ✅ Component skeletons (TO BE IMPLEMENTED)
+### 🛠️ Tech Stack
+Framework: Next.js 14 (App Router)
 
----
+Language: TypeScript
 
-## 🎯 Your Task
+Styling: Tailwind CSS
 
-### Core Requirements (Must Complete)
+Date Management: date-fns
 
-#### 1. **Architecture & Design** (30%)
-Demonstrate clean architecture patterns:
-- Separation of concerns (domain, services, UI)
-- Reusable, composable components
-- Headless logic (hooks) separated from presentation
-- Service layer for data access
+Icons: Lucide React
 
-#### 2. **Day View Calendar** (25%)
-Display appointments for a selected doctor on a selected date:
-- Time slots from 8 AM to 6 PM (30-minute intervals)
-- Show appointments in their correct time slots
-- Display patient name, appointment type, and duration
-- Color-coded by appointment type
-- Handle overlapping appointments gracefully
+### 🏛️ Architecture Decisions
+The architecture was designed to be clean, scalable, and maintainable, with a strong emphasis on the separation of concerns.
 
-#### 3. **Week View Calendar** (25%)
-Display appointments for a selected doctor across 7 days:
-- Monday through Sunday
-- Same time range (8 AM - 6 PM)
-- Appointments positioned correctly by day and time
-- Responsive layout
+1. Service Layer (/services)
+To decouple data fetching from the rest of the application, a dedicated appointmentService was created. This service is responsible for all interactions with the data source (in this case, the mock data). This pattern makes the application highly adaptable; if we were to switch from mock data to a real REST API, only the service layer would need to be updated, with no changes required in the UI components or hooks.
 
-#### 4. **Role-Based Filtering** (20%)
-- Dropdown to select doctor (for front desk staff view)
-- Display doctor's name, specialty, and working hours
-- Filter appointments by selected doctor
+2. Headless Hooks (/hooks)
+Business logic and state management are encapsulated within the useAppointments custom hook. This "headless" approach offers several advantages:
 
----
+Decoupling: The main ScheduleView component is not cluttered with data-fetching logic, state management, or data transformation. It simply calls the hook and receives the data it needs.
 
-## 🏗️ Expected Architecture
+Reusability: The same hook could be used in other parts of the application (e.g., a dashboard page) without duplicating code.
 
-We're evaluating your ability to structure frontend code following modern patterns:
+Testability: The hook can be tested in isolation, separate from the UI components.
 
-### Must Demonstrate
+3. Component-Based UI (/components)
+The UI is built from a set of composable and reusable React components. The structure promotes a clear hierarchy where parent components manage state and pass data down to "dumb" child components that are only responsible for rendering.
 
-1. **Headless Components / Custom Hooks**
-   ```typescript
-   // Separate business logic from UI
-   function useAppointmentScheduler(doctorId: string, date: Date) {
-     // Logic here
-     return { appointments, timeSlots, loading, error };
-   }
-   ```
+Container Component: ScheduleView.tsx acts as the primary container, orchestrating the state, controls, and which calendar view is displayed.
 
-2. **Service Layer**
-   ```typescript
-   // Abstract data access
-   class AppointmentService {
-     getAppointmentsByDoctorAndDate(doctorId: string, date: Date): Appointment[]
-   }
-   ```
+Presentational Components: DayView.tsx and WeekView.tsx are specialized components that receive data as props and are solely focused on rendering their respective calendar layouts.
 
-3. **Composable Components**
-   ```tsx
-   <ScheduleView>
-     <ScheduleHeader />
-     <TimelineGrid />
-     <AppointmentList />
-   </ScheduleView>
-   ```
+UI Primitives: Smaller components like DoctorSelector.tsx and AppointmentCard.tsx are highly reusable and maintain a consistent look and feel.
 
-4. **Domain Models (Optional but Encouraged)**
-   ```typescript
-   class TimeSlot {
-     constructor(public start: Date, public end: Date) {}
-     overlaps(other: TimeSlot): boolean { }
-   }
-   ```
+### 📁 Component Structure
+The component hierarchy is organized to ensure a clear and logical flow of data from the top-level container down to the individual UI elements.
 
----
+app/schedule/page.tsx         # Entry point, manages top-level state
+└── ScheduleView.tsx          # Main orchestrator component
+    ├── DoctorSelector.tsx    # Dropdown for selecting a doctor
+    ├── DateNavigator         # (Internal component for date controls)
+    ├── EmptyState            # (Internal component for loading/error states)
+    │
+    ├── DayView.tsx           # (Rendered conditionally)
+    │   └── AppointmentCard.tsx
+    │
+    └── WeekView.tsx          # (Rendered conditionally)
+        └── AppointmentCard.tsx
+### ⚖️ Trade-offs & Future Improvements
+Given the 3-4 hour time constraint, certain trade-offs were made. With more time, I would address the following:
 
-## 📁 Project Structure
+State Management: For this challenge, state is managed in the main page.tsx and passed down as props ("prop drilling"). This is effective for a small application, but for a larger system, I would implement a more robust state management solution like Zustand or React Context to avoid passing state and callbacks through multiple layers of components.
 
-```
-app/
-├── page.tsx                    # Main page (minimal, provided)
-├── schedule/
-│   └── page.tsx               # Schedule page (TO BE IMPLEMENTED)
-├── components/
-│   ├── ScheduleView.tsx       # Main schedule component (SKELETON)
-│   ├── DayView.tsx            # Day calendar view (TO BE IMPLEMENTED)
-│   ├── WeekView.tsx           # Week calendar view (TO BE IMPLEMENTED)
-│   ├── DoctorSelector.tsx     # Doctor dropdown (TO BE IMPLEMENTED)
-│   └── ui/                    # Reusable UI components
-├── hooks/
-│   └── useAppointments.ts     # Custom hooks (TO BE IMPLEMENTED)
-├── services/
-│   └── appointmentService.ts  # Data service (TO BE IMPLEMENTED)
-├── domain/                     # Domain models (OPTIONAL)
-│   ├── Appointment.ts
-│   └── TimeSlot.ts
-├── types/
-│   └── index.ts               # ✅ Type definitions (PROVIDED)
-└── data/
-    └── mockData.ts            # ✅ Mock data (PROVIDED)
-```
+Code Duplication: The generateTimeSlots utility function is currently defined in both DayView.tsx and WeekView.tsx. This should be extracted into a shared app/utils/dateUtils.ts file to adhere to the DRY (Don't Repeat Yourself) principle.
 
----
+Performance Optimization: While useMemo and useCallback are used, a calendar with thousands of appointments could face performance issues. For the DayView, I would explore UI virtualization to only render the time slots and appointments currently visible in the viewport.
 
-## 🎨 UI Requirements
+Component Abstraction: The DateNavigator and EmptyState components are currently defined inside ScheduleView.tsx. These should be extracted into their own files under /components to become truly reusable components.
 
-### Day View
-```
-┌─────────────────────────────────────────┐
-│  Dr. Sarah Chen - Cardiology            │
-│  [Date Picker] [Week View Button]       │
-├─────────┬───────────────────────────────┤
-│  8:00   │                               │
-│  8:30   │  [John Doe - Checkup]         │
-│  9:00   │  [30 min]                     │
-│  9:30   │                               │
-│ 10:00   │  [Jane Smith - Consultation]  │
-│ 10:30   │  [60 min]                     │
-│ 11:00   │                               │
-│ 11:30   │                               │
-│   ...   │                               │
-└─────────┴───────────────────────────────┘
-```
+Accessibility: While basic semantic HTML is used, a production application would require a full accessibility pass, including ARIA labels for calendar controls and keyboard navigation for all interactive elements.
 
-### Week View
-```
-┌────────────────────────────────────────────────────────┐
-│  Dr. Sarah Chen - Cardiology                           │
-│  Oct 14-20, 2024  [Day View Button]                   │
-├──────┬───────┬───────┬───────┬───────┬───────┬───────┤
-│ Time │  Mon  │  Tue  │  Wed  │  Thu  │  Fri  │  Sat  │
-├──────┼───────┼───────┼───────┼───────┼───────┼───────┤
-│ 8:00 │       │       │       │       │       │       │
-│ 9:00 │ [Apt] │       │ [Apt] │       │       │       │
-│10:00 │       │ [Apt] │       │ [Apt] │       │       │
-│11:00 │       │       │       │       │       │       │
-│  ... │       │       │       │       │       │       │
-└──────┴───────┴───────┴───────┴───────┴───────┴───────┘
-```
+### 🚀 Getting Started
+1. Install Dependencies
+Clone the repository and install the necessary dependencies.
 
-### Visual Design
-- Use color coding for appointment types:
-  - Checkup: Blue (#3b82f6)
-  - Consultation: Green (#10b981)
-  - Follow-up: Orange (#f59e0b)
-  - Procedure: Purple (#8b5cf6)
-- Show loading states while fetching data
-- Handle empty states (no appointments)
-- Responsive design (works on mobile and desktop)
+Bash
 
----
-
-## ⏰ Time Budget Guidance
-
-**Total: 3-4 hours**
-
-- 30 min - Review requirements, understand mock data, plan architecture
-- 30 min - Set up services, hooks, domain models (architecture)
-- 60 min - Implement Day View calendar
-- 60 min - Implement Week View calendar
-- 30 min - Polish, testing, documentation
-
----
-
-## 🎯 Evaluation Criteria
-
-| Criterion | Weight | What We're Looking For |
-|-----------|--------|----------------------|
-| **Architecture & Design** | 35% | - Clean separation of concerns<br>- Service layer implementation<br>- Headless hooks pattern<br>- Reusable components |
-| **Day View Implementation** | 25% | - Correct time slot rendering<br>- Accurate appointment positioning<br>- Handles overlaps<br>- Visual clarity |
-| **Week View Implementation** | 20% | - 7-day grid layout<br>- Correct date/time positioning<br>- Responsive design |
-| **Code Quality** | 20% | - TypeScript usage<br>- Clean, readable code<br>- Component composition<br>- No anti-patterns |
-
----
-
-## 🚀 Getting Started
-
-### 1. Install Dependencies
-```bash
 npm install
-```
+2. Run the Development Server
+Start the Next.js development server.
 
-### 2. Run Development Server
-```bash
+Bash
+
 npm run dev
-```
-
-Visit http://localhost:3000
-
-### 3. Explore Provided Code
-
-**Start here**:
-- `types/index.ts` - Understand the data models
-- `data/mockData.ts` - See the available data
-- `app/schedule/page.tsx` - Your main entry point
-
-### 4. Implement Components
-
-Follow this order:
-1. Create `appointmentService.ts` - Data access layer
-2. Create `useAppointments.ts` hook - Business logic
-3. Implement `DayView.tsx` - Day calendar
-4. Implement `WeekView.tsx` - Week calendar
-5. Implement `DoctorSelector.tsx` - Doctor filter
-6. Polish `ScheduleView.tsx` - Main composition
-
----
-
-## 📝 Submission Requirements
-
-### Must Include
-
-1. **Working Application**
-   - All core features functional
-   - No console errors
-   - Runs with `npm run dev`
-
-2. **Clean Code**
-   - TypeScript (no `any` types)
-   - Consistent formatting
-   - Meaningful variable names
-
-3. **Architecture**
-   - Service layer implemented
-   - Custom hooks for business logic
-   - Components are composable
-
-4. **README Updates**
-   Add to this README:
-   - **Architecture Decisions**: Explain your key design choices
-   - **Component Structure**: Describe your component hierarchy
-   - **Trade-offs**: What would you improve with more time?
-
----
-
-## 💡 Hints & Tips
-
-### Time Slot Generation
-```typescript
-// Generate 30-minute time slots from 8 AM to 6 PM
-function generateTimeSlots(date: Date): TimeSlot[] {
-  const slots = [];
-  for (let hour = 8; hour < 18; hour++) {
-    for (let minute of [0, 30]) {
-      const start = new Date(date);
-      start.setHours(hour, minute, 0, 0);
-      // ...
-    }
-  }
-  return slots;
-}
-```
-
-### Appointment Positioning
-```typescript
-// Find appointments that fit in a specific time slot
-function getAppointmentsForSlot(
-  appointments: Appointment[],
-  slotStart: Date
-): Appointment[] {
-  return appointments.filter(apt => {
-    const aptStart = new Date(apt.startTime);
-    const aptEnd = new Date(apt.endTime);
-    // Does appointment overlap with this slot?
-  });
-}
-```
-
-### Date Utilities
-Consider using `date-fns` (already in package.json):
-```typescript
-import { format, addDays, isSameDay } from 'date-fns';
-```
-
----
-
-## 📚 Libraries & Tools
-
-### You May Use:
-- ✅ **Calendar/Date Libraries**: react-big-calendar, FullCalendar, @tanstack/react-table, etc.
-- ✅ **UI Component Libraries**: shadcn/ui, Radix UI, Headless UI, etc.
-- ✅ **Utility Libraries**: lodash, ramda, date-fns (already included), etc.
-- ✅ **AI Coding Assistants**: GitHub Copilot, ChatGPT, Claude, etc.
-
-**What We're Evaluating:**
-- Understanding of library APIs and integration
-- Ability to customize and adapt libraries to requirements
-- Clean integration with your architecture
-- Proper TypeScript usage with third-party libraries
-
-### Using AI Tools:
-We understand AI tools are part of modern development. Feel free to use them! What matters is:
-- ✅ You understand the code AI generates
-- ✅ You can explain your architectural decisions
-- ✅ You adapt and customize AI-generated code appropriately
-- ✅ Please mention in SUBMISSION.md which AI tools you used and how
-
-**Pro tip:** Using a well-integrated calendar library with clean architecture often demonstrates better engineering judgment than building from scratch under time pressure.
-
----
-
-## ❌ What NOT to Do
-
-- ❌ Don't build drag-and-drop (out of scope)
-- ❌ Don't implement appointment creation/editing
-- ❌ Don't add authentication/authorization
-- ❌ Don't build a backend API
-
----
-
-## ✅ Bonus Features (If Time Permits)
-
-- Current time indicator (red line showing current time)
-- Appointment search/filter
-- Multiple doctor view (side-by-side comparison)
-- Print-friendly view
-- Dark mode
-- Accessibility improvements (ARIA labels, keyboard navigation)
-
----
-
-## 🤔 Questions?
-
-If requirements are unclear, make reasonable assumptions and document them in your README.
-
-**Remember**: We value **quality over quantity**. A well-architected partial solution is better than a rushed complete one.
-
----
-
-## 📞 Support
-
-If you encounter setup issues:
-- Check Node version (18+)
-- Try `rm -rf node_modules && npm install`
-- Check console for errors
-
-Good luck! 🚀
+The application will be available at http://localhost:3000/schedule.

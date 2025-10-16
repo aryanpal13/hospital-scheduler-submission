@@ -1,152 +1,249 @@
-/**
- * DayView Component
- *
- * Displays appointments for a single day in a timeline format.
- *
- * TODO for candidates:
- * 1. Generate time slots (8 AM - 6 PM, 30-minute intervals)
- * 2. Position appointments in their correct time slots
- * 3. Handle appointments that span multiple slots
- * 4. Display appointment details (patient, type, duration)
- * 5. Color-code appointments by type
- * 6. Handle overlapping appointments gracefully
- */
-
 'use client';
 
-import type { Appointment, Doctor, TimeSlot } from '@/types';
+import React, { useMemo } from 'react';
+import { format, isSameDay, isAfter, isEqual, differenceInMinutes, parseISO, startOfDay, setMinutes, setHours, addMinutes } from 'date-fns';
+import { User, Clock } from 'lucide-react';
+import { AppointmentCard } from './ui/AppointmentCard';
+import { appointmentService } from '../services/appointmentService';
+import type { Appointment, Doctor, PopulatedAppointment, TimeSlot } from '@/types';
+
+/**
+ * Constants imported from types/index.ts
+ */
+const DEFAULT_CALENDAR_CONFIG = {
+  startHour: 8,     // 8 AM
+  endHour: 18,      // 6 PM
+  slotDuration: 30, // 30 minutes
+};
+
+const PIXELS_PER_MINUTE = 2; // Fixed scale: 60px per 30 min slot
 
 interface DayViewProps {
   appointments: Appointment[];
   doctor: Doctor | undefined;
   date: Date;
+  loading: boolean;
+  error: Error | null;
 }
+
+// --- Utility Functions (for DayView specific logic) ---
+
+/**
+ * Generates 30-minute TimeSlots from startHour to endHour for a given date.
+ */
+const generateTimeSlots = (date: Date): TimeSlot[] => {
+  const { startHour, endHour, slotDuration } = DEFAULT_CALENDAR_CONFIG;
+  const slots: TimeSlot[] = [];
+  const currentDate = startOfDay(date);
+  let currentTime = setMinutes(setHours(currentDate, startHour), 0);
+
+  // Loop until the start time reaches the end hour (18:00)
+  while (currentTime.getHours() < endHour) {
+    const nextTime = addMinutes(currentTime, slotDuration);
+    if (nextTime.getHours() > endHour && nextTime.getMinutes() > 0) break;
+
+    slots.push({
+      start: currentTime,
+      end: nextTime,
+      label: format(currentTime, 'h:mm a'),
+    });
+    currentTime = nextTime;
+  }
+  return slots;
+};
+
+/**
+ * A type that extends PopulatedAppointment with parsed Date objects for layout calculation.
+ */
+type ScheduledAppointment = PopulatedAppointment & {
+    start: Date;
+    end: Date;
+};
+
+/**
+ * Calculates positioning and width for DayView appointments to handle overlaps.
+ * Uses a simple column packing algorithm.
+ */
+const calculateLayout = (populatedAppointments: PopulatedAppointment[]) => {
+  if (populatedAppointments.length === 0) return {};
+
+  const scheduled: ScheduledAppointment[] = populatedAppointments.map((apt) => ({
+    ...apt,
+    start: parseISO(apt.startTime),
+    end: parseISO(apt.endTime),
+  }));
+
+  scheduled.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const columns: ScheduledAppointment[][] = [];
+  const aptLayout: { [key: string]: { column: number; top?: string; height?: string; left?: string; width?: string } } = {};
+
+  // 1. Assign columns to appointments
+  scheduled.forEach((apt) => {
+    let foundColumnIndex = -1;
+    for (let i = 0; i < columns.length; i++) {
+      const lastAptInColumn = columns[i][columns[i].length - 1];
+      // Check if this appointment starts when or after the previous one in the column ends
+      if (isAfter(apt.start, lastAptInColumn.end) || isEqual(apt.start, lastAptInColumn.end)) {
+        foundColumnIndex = i;
+        break;
+      }
+    }
+
+    if (foundColumnIndex !== -1) {
+      columns[foundColumnIndex].push(apt);
+      aptLayout[apt.id] = { column: foundColumnIndex };
+    } else {
+      columns.push([apt]);
+      aptLayout[apt.id] = { column: columns.length - 1 };
+    }
+  });
+
+  // 2. Calculate Final Layout (Top, Height, Width, Left)
+  const totalColumns = columns.length;
+
+  scheduled.forEach((apt) => {
+    const info = aptLayout[apt.id];
+    const duration = differenceInMinutes(apt.end, apt.start);
+    const startMinutes = apt.start.getHours() * 60 + apt.start.getMinutes();
+    const offsetMinutes = startMinutes - DEFAULT_CALENDAR_CONFIG.startHour * 60;
+
+    // Dimensions relative to the grid start (8:00 AM)
+    const top = offsetMinutes * PIXELS_PER_MINUTE;
+    const height = duration * PIXELS_PER_MINUTE;
+
+    // Width/Left calculation based on total columns
+    const columnWidth = 100 / (totalColumns || 1); // Avoid division by zero
+    const left = info.column * columnWidth;
+    const width = columnWidth;
+
+    aptLayout[apt.id] = {
+      ...info,
+      top: `${top}px`,
+      height: `${height}px`,
+      left: `${left}%`,
+      width: `${width}%`,
+    };
+  });
+
+  return aptLayout;
+};
 
 /**
  * DayView Component
- *
  * Renders a daily timeline view with appointments.
- *
- * TODO: Implement this component
- *
- * Architecture suggestions:
- * 1. Create a helper function to generate time slots
- * 2. Create a TimeSlotRow component for each time slot
- * 3. Create an AppointmentCard component for each appointment
- * 4. Calculate appointment positioning based on start/end times
- *
- * Consider:
- * - How to handle appointments that span multiple 30-min slots?
- * - How to show overlapping appointments?
- * - How to make the timeline scrollable if needed?
- * - How to highlight the current time?
  */
-export function DayView({ appointments, doctor, date }: DayViewProps) {
-  /**
-   * TODO: Generate time slots
-   *
-   * Create an array of TimeSlot objects from 8 AM to 6 PM
-   * with 30-minute intervals
-   *
-   * Hint: You can use a loop or date-fns utilities
-   */
-  function generateTimeSlots(): TimeSlot[] {
-    // TODO: Implement time slot generation
-    // Example structure:
-    // return [
-    //   { start: new Date(...8:00), end: new Date(...8:30), label: '8:00 AM' },
-    //   { start: new Date(...8:30), end: new Date(...9:00), label: '8:30 AM' },
-    //   ...
-    // ];
-    return [];
-  }
+export function DayView({ appointments, doctor, date, loading, error }: DayViewProps) {
+    const EmptyState = ({ message, icon: Icon = Clock, title }: { message: string, icon?: React.ElementType, title?: string }) => (
+        <div className="flex flex-col items-center justify-center p-12 text-gray-400">
+          {Icon && <Icon size={32} />}
+          {title && <h4 className="mt-4 text-lg font-semibold">{title}</h4>}
+          <p className="mt-4 text-sm text-center">{message}</p>
+        </div>
+    );
 
-  /**
-   * TODO: Find appointments for a specific time slot
-   *
-   * Given a time slot, find all appointments that overlap with it
-   */
-  function getAppointmentsForSlot(slot: TimeSlot): Appointment[] {
-    // TODO: Implement appointment filtering
-    // Check if appointment.startTime or appointment.endTime falls within the slot
-    return [];
-  }
+    const timeSlots = useMemo(() => generateTimeSlots(date), [date]);
 
-  const timeSlots = generateTimeSlots();
+  const populatedAppointments = useMemo((): PopulatedAppointment[] => appointments
+    .map(apt => appointmentService.getPopulatedAppointment(apt))
+    .filter((apt): apt is PopulatedAppointment => apt !== null),
+    [appointments]
+  );
+
+  const layout = useMemo(() => calculateLayout(populatedAppointments), [populatedAppointments]);
+
+  const totalDurationMinutes = DEFAULT_CALENDAR_CONFIG.endHour * 60 - DEFAULT_CALENDAR_CONFIG.startHour * 60;
+  const timeGridHeight = `${totalDurationMinutes * PIXELS_PER_MINUTE}px`;
+
+  const now = new Date();
+  const isViewingToday = isSameDay(date, now);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const startMinutes = DEFAULT_CALENDAR_CONFIG.startHour * 60;
+  const timeIndicatorTop = Math.max(0, (currentMinutes - startMinutes) * PIXELS_PER_MINUTE);
+
+  if (loading || error) return null; // Handled by ScheduleView wrapper
+
+  if (!doctor) {
+    return (
+      <EmptyState
+        icon={User}
+        title="No Doctor Selected"
+        message="Please select a doctor to view their daily schedule."
+      />
+    );
+  }
 
   return (
-    <div className="day-view">
-      {/* Day header */}
+    <div className="day-view pt-4">
       <div className="mb-4">
-        <h3 className="text-lg font-semibold text-gray-900">
-          {/* TODO: Format date nicely (e.g., "Monday, October 15, 2024") */}
-          {date.toDateString()}
+        <h3 className="text-xl font-bold text-gray-900">
+          Dr. {doctor.name} - {doctor.specialty}
         </h3>
-        {doctor && (
-          <p className="text-sm text-gray-600">
-            Dr. {doctor.name} - {doctor.specialty}
-          </p>
-        )}
+        <p className="text-sm text-gray-600">
+          {format(date, 'EEEE, MMMM d, yyyy')}
+        </p>
       </div>
 
-      {/* Timeline grid */}
-      <div className="border border-gray-200 rounded-lg overflow-hidden">
-        {/* TODO: Implement the timeline */}
-        <div className="text-center text-gray-500 py-12">
-          <p>Day View Timeline Goes Here</p>
-          <p className="text-sm mt-2">
-            Implement time slots (8 AM - 6 PM) and position appointments
-          </p>
-
-          {/* Placeholder to show appointments exist */}
-          {appointments.length > 0 && (
-            <div className="mt-4">
-              <p className="text-sm font-medium">
-                {appointments.length} appointment(s) for this day
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* TODO: Replace above with actual timeline implementation */}
-        {/* Example structure:
-        <div className="divide-y divide-gray-100">
+      <div className="flex bg-white border border-gray-200 rounded-xl overflow-hidden shadow-xl">
+        {/* Time Column (Fixed Width) */}
+        <div className="w-[15%] min-w-[80px] flex flex-col pt-[15px] border-r border-gray-100 bg-gray-50 sticky left-0 z-20">
           {timeSlots.map((slot, index) => (
-            <div key={index} className="flex">
-              <div className="w-24 p-2 text-sm text-gray-600">
-                {slot.label}
-              </div>
-              <div className="flex-1 p-2 min-h-[60px] relative">
-                {getAppointmentsForSlot(slot).map(appointment => (
-                  <AppointmentCard key={appointment.id} appointment={appointment} />
-                ))}
-              </div>
+            <div
+              key={index}
+              className="text-xs text-gray-500 pr-2 text-right"
+              style={{ height: `${DEFAULT_CALENDAR_CONFIG.slotDuration * PIXELS_PER_MINUTE}px` }}
+            >
+              {slot.label}
             </div>
           ))}
         </div>
-        */}
-      </div>
 
-      {/* Empty state */}
-      {appointments.length === 0 && (
-        <div className="mt-4 text-center text-gray-500 text-sm">
-          No appointments scheduled for this day
+        {/* Appointment Area (Relative Width) */}
+        <div className="flex-1 relative">
+          <div className="relative w-full min-h-[300px]" style={{ height: timeGridHeight }}>
+            {/* Background Grid Lines (30-minute intervals) */}
+            {timeSlots.map((slot, index) => (
+              <div
+                key={index}
+                className={`absolute w-full border-b ${index % 2 === 0 ? 'border-gray-100' : 'border-gray-200'} `}
+                style={{ top: `${index * 60}px`, height: `${DEFAULT_CALENDAR_CONFIG.slotDuration * PIXELS_PER_MINUTE}px` }}
+              />
+            ))}
+
+            {/* Current Time Indicator (Bonus) */}
+            {isViewingToday && timeIndicatorTop > 0 && timeIndicatorTop < totalDurationMinutes * PIXELS_PER_MINUTE && (
+              <div
+                className="absolute w-full border-t-2 border-red-500 z-30 pointer-events-none transition-all duration-1000 ease-linear"
+                style={{ top: `${timeIndicatorTop}px` }}
+              >
+                <div className="absolute -left-2 top-[-7px] w-3 h-3 bg-red-500 rounded-full" />
+                <span className="absolute right-2 top-[-10px] text-[0.6rem] font-bold text-red-500 bg-white px-1 rounded-sm shadow-sm">
+                  {format(now, 'h:mm a')}
+                </span>
+              </div>
+            )}
+
+            {/* Render Appointments */}
+            {populatedAppointments.map((apt) => {
+              const { top, height, left, width } = layout[apt.id] || {};
+              return (
+                <div
+                  key={apt.id}
+                  className="absolute p-0.5"
+                  style={{ top, height, left, width, zIndex: 35 }}
+                >
+                  <AppointmentCard
+                    appointment={apt}
+                    patient={apt.patient}
+                    compact={false}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {populatedAppointments.length === 0 && doctor && <EmptyState message={`No appointments scheduled for Dr. ${doctor.name} on this day.`} />}
         </div>
-      )}
+      </div>
     </div>
   );
 }
-
-/**
- * TODO: Create an AppointmentCard component
- *
- * This should be a small, reusable component that displays
- * a single appointment with appropriate styling.
- *
- * Consider:
- * - Show patient name
- * - Show appointment type
- * - Show duration
- * - Color-code by appointment type (use APPOINTMENT_TYPE_CONFIG from types)
- * - Make it visually clear when appointments span multiple slots
- */
