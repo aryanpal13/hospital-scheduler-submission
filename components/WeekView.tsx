@@ -62,7 +62,7 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
   }, [weekStartDate]);
 
   // Memoized function to get appointments for a specific day
-  const getAppointmentsForDay = useCallback((date) => {
+  const getAppointmentsForDay = useCallback((date: Date) => {
     return appointments
       .map(apt => appointmentService.getPopulatedAppointment(apt))
       .filter(apt => apt && isSameDay(parseISO(apt.startTime), date))
