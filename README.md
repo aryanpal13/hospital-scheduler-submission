@@ -3,6 +3,7 @@
 This project is a frontend application for a hospital appointment scheduling system, built as a solution to a frontend engineering challenge. The interface allows front desk staff to view daily and weekly schedules for multiple doctors, with a clean separation of concerns, a robust component architecture, and a focus on code quality.
 
 ###  🎥 Live Demo / Screencast
+Live Link: https://hospital-scheduler-submission.vercel.app/
 Loom Video Link: https://www.loom.com/share/792f4afa69cd4e69b3f85c0ef35e3da3?sid=c657e443-00e6-4bc1-a31f-317346a51a5f
 
 
