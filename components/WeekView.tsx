@@ -3,12 +3,12 @@
 import React, { useMemo, useCallback } from 'react';
 import { format, startOfWeek, addDays, isSameDay, differenceInMinutes, parseISO, setMinutes, setHours, addMinutes, startOfDay } from 'date-fns';
 import { User } from 'lucide-react';
-import { AppointmentCard } from './ui/AppointmentCard'; // Corrected: use explicit relative path
+import { AppointmentCard } from './ui/AppointmentCard';
 import { appointmentService } from '../services/appointmentService';
-import type { Appointment, Doctor } from '@/types';
+import type { Appointment, Doctor, PopulatedAppointment } from '@/types';
 
 /**
- * Constants imported from types/index.ts (redefined here for standalone component logic)
+ * Constants
  */
 const DEFAULT_CALENDAR_CONFIG = {
   startHour: 8,     // 8 AM
@@ -19,7 +19,7 @@ const DEFAULT_CALENDAR_CONFIG = {
 interface WeekViewProps {
   appointments: Appointment[];
   doctor: Doctor | undefined;
-  weekStartDate: Date; // Should be a Monday
+  weekStartDate: Date;
   loading: boolean;
   error: Error | null;
 }
@@ -27,7 +27,7 @@ interface WeekViewProps {
 // --- Utility Functions ---
 
 /**
- * Generates 30-minute TimeSlots from startHour to endHour for a given date.
+ * Generates 30-minute TimeSlots.
  */
 const generateTimeSlots = (date: Date) => {
   const { startHour, endHour, slotDuration } = DEFAULT_CALENDAR_CONFIG;
@@ -49,28 +49,40 @@ const generateTimeSlots = (date: Date) => {
   return slots;
 };
 
+// Define props for the local EmptyState component
+interface EmptyStateProps {
+    message: string;
+    icon?: React.ElementType;
+    title?: string;
+}
+
 /**
  * WeekView Component
- * Renders a weekly calendar grid with appointments.
  */
 export function WeekView({ appointments, doctor, weekStartDate, loading, error }: WeekViewProps) {
   const timeSlots = useMemo(() => generateTimeSlots(weekStartDate), [weekStartDate]);
+  const days = useMemo(() => Array.from({ length: 7 }).map((_, i) => addDays(weekStartDate, i)), [weekStartDate]);
 
-  // Generate array of 7 dates (Monday through Sunday)
-  const days = useMemo(() => {
-    return Array.from({ length: 7 }).map((_, i) => addDays(weekStartDate, i));
-  }, [weekStartDate]);
+  // Helper component for empty states
+  const EmptyState = ({ message, icon: Icon = User, title }: EmptyStateProps) => (
+    <div className="flex flex-col items-center justify-center p-12 text-gray-400">
+      {Icon && <Icon size={32} />}
+      {title && <h4 className="mt-4 text-lg font-semibold">{title}</h4>}
+      <p className="mt-4 text-sm text-center">{message}</p>
+    </div>
+  );
 
-  // Memoized function to get appointments for a specific day
-  const getAppointmentsForDay = useCallback((date: Date) => {
+  const getAppointmentsForDay = useCallback((date: Date): PopulatedAppointment[] => {
     return appointments
       .map(apt => appointmentService.getPopulatedAppointment(apt))
-      .filter(apt => apt && isSameDay(parseISO(apt.startTime), date))
-      .filter(Boolean)
+      // Use a proper type guard to filter out nulls and ensure type safety
+      .filter((apt): apt is PopulatedAppointment =>
+        apt !== null && isSameDay(parseISO(apt.startTime), date)
+      )
       .sort((a, b) => parseISO(a.startTime).getTime() - parseISO(b.startTime).getTime());
   }, [appointments]);
 
-  if (loading || error) return null; // Handled by ScheduleView wrapper
+  if (loading || error) return null;
 
   if (!doctor) {
     return (
@@ -82,19 +94,9 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
     );
   }
 
-  // Helper component for empty states (re-defined locally to avoid component import issues)
-  const EmptyState = ({ message, icon: Icon = User, title }) => (
-    <div className="flex flex-col items-center justify-center p-12 text-gray-400">
-      {Icon && <Icon size={32} />}
-      {title && <h4 className="mt-4 text-lg font-semibold">{title}</h4>}
-      <p className="mt-4 text-sm text-center">{message}</p>
-    </div>
-  );
-
   const weekEnd = addDays(weekStartDate, 6);
   const weekRange = `${format(weekStartDate, 'MMM d')} - ${format(weekEnd, 'MMM d, yyyy')}`;
-
-  const PIXELS_PER_SLOT = 60; // 30 minutes * 2px/min
+  const PIXELS_PER_SLOT = 60;
 
   return (
     <div className="week-view pt-4">
@@ -105,16 +107,13 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
         <p className="text-sm text-gray-600">{weekRange}</p>
       </div>
 
-      {/* Week grid - Horizontal scroll for responsiveness */}
       <div className="border border-gray-200 rounded-xl overflow-x-auto shadow-xl">
         <table className="min-w-full divide-y divide-gray-200 table-fixed sm:min-w-[1000px] lg:min-w-full">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200">
-              {/* Time Column Header */}
               <th className="w-20 p-3 text-xs font-semibold text-gray-600 uppercase tracking-wider sticky left-0 bg-gray-50 z-30">
                 Time
               </th>
-              {/* Day Headers */}
               {days.map((day, index) => (
                 <th
                   key={index}
@@ -129,18 +128,13 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
           <tbody className="bg-white divide-y divide-gray-100">
             {timeSlots.map((slot, slotIndex) => (
               <tr key={slotIndex} style={{ height: `${PIXELS_PER_SLOT}px` }} className="relative">
-                {/* Time Slot Label */}
                 <td className="w-20 p-1 text-xs text-gray-500 sticky left-0 bg-white border-r border-gray-200 z-10 align-top">
                   {slot.label}
                 </td>
-                {/* Appointment Cells */}
                 {days.map((day, dayIndex) => {
                   const dayAppointments = getAppointmentsForDay(day);
-
-                  // Filter appointments that START at this time slot
                   const slotAppointments = dayAppointments.filter(apt => {
                     const aptStart = parseISO(apt.startTime);
-                    // Check if the appointment starts exactly on the time slot boundary
                     return differenceInMinutes(aptStart, slot.start) === 0;
                   });
 
@@ -150,11 +144,9 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
                       className={`p-1 border-l border-gray-100 align-top relative ${isSameDay(day, new Date()) ? 'bg-blue-50/50' : 'hover:bg-gray-50'}`}
                     >
                       {slotAppointments.map(apt => {
-                        const populatedApt = appointmentService.getPopulatedAppointment(apt);
-                        if (!populatedApt) return null;
-
+                        // The `apt` is already a non-null PopulatedAppointment here
                         const duration = differenceInMinutes(parseISO(apt.endTime), parseISO(apt.startTime));
-                        const aptHeight = (duration / DEFAULT_CALENDAR_CONFIG.slotDuration) * PIXELS_PER_SLOT - 4; // Minus padding
+                        const aptHeight = (duration / DEFAULT_CALENDAR_CONFIG.slotDuration) * PIXELS_PER_SLOT - 4;
 
                         return (
                           <div
@@ -168,7 +160,7 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
                           >
                             <AppointmentCard
                               appointment={apt}
-                              patient={populatedApt.patient}
+                              patient={apt.patient}
                               compact
                             />
                           </div>
@@ -184,7 +176,10 @@ export function WeekView({ appointments, doctor, weekStartDate, loading, error }
       </div>
 
       {appointments.length === 0 && (
-        <EmptyState message="No appointments scheduled for this week." />
+        <EmptyState
+          title="No Appointments"
+          message="No appointments scheduled for this week."
+        />
       )}
     </div>
   );
